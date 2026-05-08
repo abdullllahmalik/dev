@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Temp Mail Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #050505; /* Deep obsidian */
+            color: #f8fafc;
+            padding-bottom: env(safe-area-inset-bottom);
+            overflow-x: hidden;
+        }
+        
+        @media (max-width: 1024px) {
+            body {
+                padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem); 
+            }
+        }
+        
+        /* 3D Canvas Background */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+        
+        /* Premium Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 15, 20, 0.5); 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(212, 175, 55, 0.3); /* Gold tint */
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(212, 175, 55, 0.6); 
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(15, 15, 20, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 215, 0, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .premium-gradient-text {
+            background: linear-gradient(135deg, #fbbf24, #d97706);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Loaders & Animations */
+        .loader {
+            border: 3px solid rgba(255, 215, 0, 0.1);
+            border-radius: 50%;
+            border-top: 3px solid #fbbf24;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .slide-in-right { animation: slideInRight 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
+        @keyframes slideInRight {
+            0% { transform: translateX(100%); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+        
+        /* Modals and Overlays */
+        #message-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(5, 5, 5, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 60;
+            justify-content: center;
+            align-items: center;
+        }
+        #message-modal-overlay.active { display: flex; }
+
+        /* Splash Screen */
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            background: #050505;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.6s ease-in-out, visibility 0.6s ease-in-out;
+        }
+        
+        .pulse-logo {
+            animation: pulseLogo 2s infinite;
+        }
+        @keyframes pulseLogo {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.4); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 20px rgba(251, 191, 36, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+        }
+        
+        /* Select Dropdown Styling */
+        select option {
+            background-color: #0f0f14;
+            color: #fff;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+
+    <!-- Splash Screen -->
+    <div id="splash-screen">
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-2xl shadow-amber-500/30 pulse-logo mb-6">
+            <i class="fa-solid fa-crown text-white text-4xl"></i>
+        </div>
+        <h1 class="text-3xl font-bold tracking-tight text-white mb-2">Temp <span class="premium-gradient-text">Mail</span> Pro</h1>
+        <p class="text-slate-400 text-sm tracking-widest uppercase mb-8">Premium Edition</p>
+        <div class="loader" style="width: 32px; height: 32px; border-top-color: #f59e0b;"></div>
+    </div>
+
+    <!-- 3D Background Canvas -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Header -->
+    <header class="glass-panel sticky top-0 z-40 border-b border-amber-500/20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                    <i class="fa-solid fa-crown text-white text-lg"></i>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight">Temp <span class="premium-gradient-text">Mail</span> Pro</h1>
+            </div>
+            
+            <div class="hidden lg:flex items-center gap-6">
+                <button id="nav-inbox-btn-desktop" class="text-amber-400 font-medium hover:text-amber-300 transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-inbox"></i> <span>Inbox</span>
+                </button>
+                <button id="nav-history-btn-desktop" class="text-slate-400 font-medium hover:text-white transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left"></i> <span>History</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8 relative z-10">
+        
+        <!-- Left Column: Controls & History -->
+        <div id="controls-panel" class="w-full lg:w-1/3 flex flex-col gap-6">
+            
+            <!-- Current Email Card -->
+            <div class="glass-panel rounded-2xl p-6 shadow-2xl relative overflow-hidden group border border-amber-500/20">
+                <div class="absolute -top-10 -right-10 w-40 h-40 bg-amber-500 opacity-5 rounded-full blur-2xl pointer-events-none transition-transform group-hover:scale-125 duration-700"></div>
+                
+                <h2 class="text-xs font-semibold text-amber-500/80 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-at"></i> Your Temporary Address
+                </h2>
+                
+                <div class="relative mb-5">
+                    <input type="text" id="current-email" readonly class="w-full bg-black/40 border border-slate-700/50 rounded-xl py-4 pl-4 pr-12 text-lg font-medium text-white focus:outline-none focus:border-amber-500 transition-colors cursor-text selection:bg-amber-500/30" value="Generating...">
+                    <button id="copy-btn" class="absolute right-2 top-1/2 transform -translate-y-1/2 w-10 h-10 rounded-lg bg-white/5 hover:bg-amber-500 hover:text-black text-slate-300 flex items-center justify-center transition-all disabled:opacity-50" title="Copy to clipboard">
+                        <i class="fa-regular fa-copy"></i>
+                    </button>
+                </div>
+
+                <!-- Domain Selection -->
+                <div class="mb-5 relative">
+                    <label class="text-xs text-slate-400 uppercase tracking-wider mb-2 block ml-1"><i class="fa-solid fa-globe text-slate-500 mr-1"></i> Choose Domain</label>
+                    <div class="relative">
+                        <select id="domain-select" class="w-full bg-black/40 border border-slate-700/50 rounded-xl py-3 pl-4 pr-10 text-sm text-white focus:outline-none focus:border-amber-500 transition-colors cursor-pointer appearance-none disabled:opacity-50">
+                            <option value="">Loading available domains...</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 transform -translate-y-1/2 text-slate-500 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 sm:gap-3">
+                    <button id="generate-new-btn" class="flex-1 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black font-bold py-3 px-2 sm:px-4 rounded-xl shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed text-sm sm:text-base">
+                        <i class="fa-solid fa-arrows-rotate" id="generate-icon"></i> <span id="generate-text">Generate New</span>
+                    </button>
+                    <button id="delete-address-btn" class="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500 hover:text-white flex items-center justify-center text-red-400 transition-all disabled:opacity-50 shrink-0" title="Permanently Delete Address">
+                        <i class="fa-solid fa-trash-can" id="delete-icon"></i>
+                    </button>
+                    <button id="refresh-inbox-btn" class="w-12 h-12 rounded-xl bg-black/40 border border-slate-700/50 hover:border-amber-500/50 flex items-center justify-center text-amber-400 transition-all disabled:opacity-50 shrink-0" title="Refresh Inbox">
+                        <i class="fa-solid fa-sync-alt" id="refresh-icon"></i>
+                    </button>
+                </div>
+
+                <!-- Toast Notification -->
+                <div id="toast" class="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black/90 border border-amber-500/30 text-amber-400 px-4 py-2 rounded-lg text-sm font-medium opacity-0 transition-opacity duration-300 pointer-events-none flex items-center gap-2 shadow-2xl z-20">
+                    <i class="fa-solid fa-check-circle"></i> Address Copied!
+                </div>
+            </div>
+
+            <!-- History Panel -->
+            <div id="history-panel" class="glass-panel rounded-2xl p-6 shadow-2xl flex-grow hidden lg:flex flex-col h-[500px] border border-amber-500/10">
+                <div class="flex justify-between items-center mb-5">
+                    <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-slate-500"></i> Address History
+                    </h2>
+                    <button id="clear-history-btn" class="text-xs text-slate-500 hover:text-red-400 transition-colors" title="Clear History">
+                        <i class="fa-solid fa-trash-can"></i> Clear
+                    </button>
+                </div>
+                
+                <div id="history-list" class="flex-grow overflow-y-auto pr-2 space-y-2">
+                    <!-- History items will be injected here -->
+                </div>
+            </div>
+
+            <!-- Developer Info Card -->
+            <div class="glass-panel rounded-2xl p-4 shadow-xl border border-amber-500/20 bg-gradient-to-br from-black/60 to-amber-900/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 flex items-center justify-center text-black shadow-lg shadow-amber-500/20 shrink-0">
+                        <i class="fa-solid fa-laptop-code"></i>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-amber-500/80 uppercase tracking-widest font-bold">Pro Developer</div>
+                        <div class="text-white font-medium text-sm">Abdullah Malik</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 bg-black/50 px-3 py-1.5 rounded-lg border border-slate-700/50 hover:border-amber-500/50 transition-colors cursor-default">
+                    <i class="fa-brands fa-whatsapp text-green-400 text-sm"></i>
+                    <span class="text-slate-300 text-xs font-medium tracking-wider">+92 330 6964565</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Inbox -->
+        <div id="inbox-panel" class="w-full lg:w-2/3 glass-panel rounded-2xl shadow-2xl flex flex-col overflow-hidden h-[600px] lg:h-[calc(100vh-8rem)] min-h-[500px] hidden lg:flex border border-amber-500/10">
+            
+            <!-- Inbox Header -->
+            <div class="bg-black/30 border-b border-slate-700/50 p-5 flex justify-between items-center shrink-0">
+                <h2 class="font-semibold text-lg flex items-center gap-3 text-white">
+                    <div class="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-400">
+                        <i class="fa-solid fa-inbox"></i>
+                    </div>
+                    Premium Inbox
+                    <span id="unread-badge" class="bg-gradient-to-r from-amber-500 to-orange-600 text-black text-xs font-bold px-2 py-0.5 rounded-full hidden shadow-lg shadow-amber-500/20">0</span>
+                </h2>
+                <div id="status-indicator" class="flex items-center gap-2 text-sm text-slate-400 bg-black/40 px-3 py-1.5 rounded-full border border-slate-700/50">
+                    <div class="w-2 h-2 rounded-full bg-slate-500 shadow-[0_0_8px_currentColor]" id="status-dot"></div>
+                    <span id="status-text" class="font-medium">Connecting...</span>
+                </div>
+            </div>
+
+            <!-- Message List -->
+            <div id="message-list" class="flex-grow overflow-y-auto relative">
+                
+                <!-- Initial Loading State -->
+                <div id="inbox-loading" class="absolute inset-0 flex flex-col items-center justify-center text-amber-400 bg-black/60 backdrop-blur-sm z-10 hidden">
+                    <div class="loader mb-4 border-t-amber-400"></div>
+                    <p class="font-medium tracking-wide">Syncing secure inbox...</p>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-inbox" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 p-8 text-center">
+                    <div class="w-24 h-24 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-6 shadow-inner">
+                        <i class="fa-regular fa-envelope-open text-4xl text-slate-400"></i>
+                    </div>
+                    <h3 class="text-xl font-medium text-white mb-2 tracking-wide">Your secure inbox is empty</h3>
+                    <p class="max-w-md text-sm text-slate-400">Awaiting encrypted incoming transmissions. They will appear here instantly.</p>
+                </div>
+
+                <!-- Messages Container -->
+                <div id="messages-container" class="w-full flex flex-col">
+                    <!-- Message items injected here -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Message View Modal -->
+    <div id="message-modal-overlay">
+        <div class="glass-panel w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col m-4 slide-in-right overflow-hidden border border-amber-500/30">
+            
+            <!-- Modal Header -->
+            <div class="bg-black/60 border-b border-slate-700/80 p-5 flex justify-between items-start shrink-0 backdrop-blur-xl">
+                <div class="flex-grow pr-4">
+                    <h3 id="modal-subject" class="text-2xl font-bold text-white mb-3 leading-tight tracking-wide">Subject</h3>
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 text-sm text-slate-400">
+                        <div class="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-lg border border-white/5">
+                            <i class="fa-solid fa-user-shield text-amber-500"></i>
+                            <span class="font-medium text-slate-300">From:</span>
+                            <span id="modal-from" class="text-white font-medium">sender@example.com</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <i class="fa-regular fa-clock text-amber-500"></i>
+                            <span id="modal-date" class="font-medium text-slate-200">Date</span>
+                        </div>
+                    </div>
+                </div>
+                <button id="close-modal-btn" class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 hover:bg-red-500/20 hover:border-red-500/50 hover:text-red-400 flex items-center justify-center transition-all text-slate-300 shrink-0">
+                    <i class="fa-solid fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="flex-grow overflow-auto p-0 bg-white relative">
+                 <div id="modal-loading" class="absolute inset-0 flex flex-col items-center justify-center text-slate-800 bg-white z-10">
+                    <div class="loader mb-4" style="border-color: #e2e8f0; border-top-color: #f59e0b;"></div>
+                    <p class="font-medium text-slate-500">Decrypting message contents...</p>
+                </div>
+                <!-- We use an iframe to isolate email CSS from our app CSS -->
+                <iframe id="modal-content-frame" class="w-full h-full border-0 bg-white" sandbox="allow-popups allow-same-origin"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 glass-panel border-t border-amber-500/20 z-40 pb-[env(safe-area-inset-bottom)] bg-black/80">
+        <div class="flex justify-around items-center h-[4.5rem]">
+            <button id="nav-mail-btn-mobile" class="flex-1 flex flex-col items-center justify-center text-amber-400 gap-1 transition-colors">
+                <i class="fa-solid fa-at text-xl mb-0.5"></i>
+                <span class="text-[10px] font-bold uppercase tracking-widest">Mail</span>
+            </button>
+            <button id="nav-inbox-btn-mobile" class="flex-1 flex flex-col items-center justify-center text-slate-400 hover:text-amber-200 gap-1 transition-colors relative">
+                <i class="fa-solid fa-inbox text-xl mb-0.5"></i>
+                <span class="text-[10px] font-bold uppercase tracking-widest">Inbox</span>
+                <span id="mobile-unread-badge" class="absolute top-1 right-[20%] bg-gradient-to-r from-amber-500 to-orange-600 text-black text-[9px] font-bold w-[18px] h-[18px] rounded-full flex items-center justify-center hidden shadow-lg shadow-amber-500/40 border border-black">0</span>
+            </button>
+            <button id="nav-history-btn-mobile" class="flex-1 flex flex-col items-center justify-center text-slate-400 hover:text-amber-200 gap-1 transition-colors">
+                <i class="fa-solid fa-clock-rotate-left text-xl mb-0.5"></i>
+                <span class="text-[10px] font-bold uppercase tracking-widest">History</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // --- 3D Background Logic ---
+        let scene, camera, renderer, particles;
+        let mouseX = 0, mouseY = 0;
+        let targetX = 0, targetY = 0;
+        const windowHalfX = window.innerWidth / 2;
+        const windowHalfY = window.innerHeight / 2;
+
+        function init3D() {
+            const canvas = document.getElementById('bg-canvas');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+            camera.position.z = 800;
+
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            
+            // Create a premium particle field
+            const geometry = new THREE.BufferGeometry();
+            const vertices = [];
+            const sizes = [];
+            
+            // Generate stars/particles
+            for ( let i = 0; i < 1500; i ++ ) {
+                vertices.push( THREE.MathUtils.randFloatSpread( 3000 ) ); // x
+                vertices.push( THREE.MathUtils.randFloatSpread( 3000 ) ); // y
+                vertices.push( THREE.MathUtils.randFloatSpread( 3000 ) ); // z
+            }
+            
+            geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( vertices, 3 ) );
+            
+            // Use circular points if possible or simple points
+            const material = new THREE.PointsMaterial({ 
+                color: 0xd4af37, // Gold
+                size: 3, 
+                transparent: true, 
+                opacity: 0.6,
+                sizeAttenuation: true
+            });
+            
+            particles = new THREE.Points( geometry, material );
+            scene.add( particles );
+
+            // Add subtle ambient light (not strictly needed for Points but good if we add objects later)
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            document.addEventListener('mousemove', onDocumentMouseMove);
+            document.addEventListener('touchstart', onDocumentTouchStart, {passive: true});
+            document.addEventListener('touchmove', onDocumentTouchMove, {passive: true});
+            window.addEventListener('resize', onWindowResize);
+            
+            animate3D();
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onDocumentMouseMove(event) {
+            mouseX = (event.clientX - windowHalfX) * 0.5;
+            mouseY = (event.clientY - windowHalfY) * 0.5;
+        }
+        
+        function onDocumentTouchStart(event) {
+            if (event.touches.length === 1) {
+                mouseX = (event.touches[0].pageX - windowHalfX) * 0.5;
+                mouseY = (event.touches[0].pageY - windowHalfY) * 0.5;
+            }
+        }
+        
+        function onDocumentTouchMove(event) {
+            if (event.touches.length === 1) {
+                mouseX = (event.touches[0].pageX - windowHalfX) * 0.5;
+                mouseY = (event.touches[0].pageY - windowHalfY) * 0.5;
+            }
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            
+            // Slow rotation of the entire particle field
+            particles.rotation.x += 0.0002;
+            particles.rotation.y += 0.0005;
+            
+            // Smooth camera movement based on mouse
+            targetX = mouseX * 0.001;
+            targetY = mouseY * 0.001;
+            
+            particles.rotation.y += 0.05 * (targetX - particles.rotation.y);
+            particles.rotation.x += 0.05 * (targetY - particles.rotation.x);
+            
+            renderer.render(scene, camera);
+        }
+
+        // --- STREAMING_CHUNK:App Configuration and State ---
+        const API_BASE = 'https://api.mail.tm';
+        let currentState = {
+            availableDomains: [],
+            account: null, // { address, password, id }
+            token: null,
+            messages: [],
+            history: JSON.parse(localStorage.getItem('tempMailHistoryPro')) || [],
+            pollingInterval: null,
+            eventSource: null
+        };
+
+        // --- DOM Elements ---
+        const els = {
+            splashScreen: document.getElementById('splash-screen'),
+            currentEmailInput: document.getElementById('current-email'),
+            domainSelect: document.getElementById('domain-select'),
+            generateBtn: document.getElementById('generate-new-btn'),
+            generateIcon: document.getElementById('generate-icon'),
+            generateText: document.getElementById('generate-text'),
+            deleteBtn: document.getElementById('delete-address-btn'),
+            copyBtn: document.getElementById('copy-btn'),
+            toast: document.getElementById('toast'),
+            refreshBtn: document.getElementById('refresh-inbox-btn'),
+            refreshIcon: document.getElementById('refresh-icon'),
+            
+            statusDot: document.getElementById('status-dot'),
+            statusText: document.getElementById('status-text'),
+            unreadBadge: document.getElementById('unread-badge'),
+            mobileUnreadBadge: document.getElementById('mobile-unread-badge'),
+            
+            messagesContainer: document.getElementById('messages-container'),
+            emptyInbox: document.getElementById('empty-inbox'),
+            inboxLoading: document.getElementById('inbox-loading'),
+            
+            historyList: document.getElementById('history-list'),
+            clearHistoryBtn: document.getElementById('clear-history-btn'),
+            
+            modalOverlay: document.getElementById('message-modal-overlay'),
+            closeModalBtn: document.getElementById('close-modal-btn'),
+            modalSubject: document.getElementById('modal-subject'),
+            modalFrom: document.getElementById('modal-from'),
+            modalDate: document.getElementById('modal-date'),
+            modalFrame: document.getElementById('modal-content-frame'),
+            modalLoading: document.getElementById('modal-loading'),
+
+            navInboxBtnDesktop: document.getElementById('nav-inbox-btn-desktop'),
+            navHistoryBtnDesktop: document.getElementById('nav-history-btn-desktop'),
+            
+            navMailBtnMobile: document.getElementById('nav-mail-btn-mobile'),
+            navInboxBtnMobile: document.getElementById('nav-inbox-btn-mobile'),
+            navHistoryBtnMobile: document.getElementById('nav-history-btn-mobile'),
+
+            controlsPanel: document.getElementById('controls-panel'),
+            historyPanel: document.getElementById('history-panel'),
+            inboxPanel: document.getElementById('inbox-panel')
+        };
+
+        // --- STREAMING_CHUNK:Utility Functions ---
+        const generatePassword = () => Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-10);
+        
+        const generateUsername = () => {
+            const adjectives = ['golden', 'royal', 'elite', 'prime', 'lux', 'alpha', 'omega', 'zenith', 'stellar'];
+            const nouns = ['vault', 'node', 'link', 'core', 'pulse', 'cipher', 'nexus', 'shield'];
+            const randomAdj = adjectives[Math.floor(Math.random() * adjectives.length)];
+            const randomNoun = nouns[Math.floor(Math.random() * nouns.length)];
+            const randomNum = Math.floor(Math.random() * 9999);
+            // Removed periods to prevent strict API formatting validation errors
+            return `${randomAdj}${randomNoun}${randomNum}`;
+        };
+
+        const formatDate = (dateString) => {
+            const date = new Date(dateString);
+            return date.toLocaleString(undefined, { 
+                month: 'short', day: 'numeric', 
+                hour: '2-digit', minute: '2-digit' 
+            });
+        };
+
+        const showMessage = (title, message, isError = false) => {
+            const bgClass = isError ? 'bg-red-900/90 border-red-500/50 text-red-100' : 'bg-black/90 border-amber-500/50 text-amber-100';
+            const iconClass = isError ? 'fa-triangle-exclamation text-red-400' : 'fa-crown text-amber-400';
+            
+            const box = document.createElement('div');
+            box.className = `fixed top-20 right-4 z-[100] glass-panel border ${bgClass} rounded-xl p-4 shadow-2xl flex items-start gap-3 max-w-sm fade-in backdrop-blur-xl`;
+            box.innerHTML = `
+                <i class="fa-solid ${iconClass} mt-1 text-xl"></i>
+                <div>
+                    <h4 class="font-bold tracking-wide">${title}</h4>
+                    <p class="text-sm opacity-80 mt-1">${message}</p>
+                </div>
+                <button class="ml-auto text-white/50 hover:text-white transition-colors" onclick="this.parentElement.remove()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            `;
+            document.body.appendChild(box);
+            setTimeout(() => { if(box.parentElement) box.remove(); }, 5000);
+        };
+
+        // --- STREAMING_CHUNK:API Functions ---
+        async function fetchDomains() {
+            try {
+                const response = await fetch(`${API_BASE}/domains`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error('Failed to fetch domains');
+                const data = await response.json();
+                
+                // Safely handle both standard Array or Hydra format
+                let domains = [];
+                if (Array.isArray(data)) {
+                    domains = data;
+                } else if (data['hydra:member']) {
+                    domains = data['hydra:member'];
+                }
+                
+                if (domains.length > 0) {
+                    currentState.availableDomains = domains.map(d => d.domain);
+                    
+                    // Populate select
+                    els.domainSelect.innerHTML = '';
+                    currentState.availableDomains.forEach(domain => {
+                        const option = document.createElement('option');
+                        option.value = domain;
+                        option.textContent = `@${domain}`;
+                        els.domainSelect.appendChild(option);
+                    });
+                    return true;
+                }
+                throw new Error('No active domains found');
+            } catch (error) {
+                console.error('Domain fetch error:', error);
+                els.domainSelect.innerHTML = '<option value="">Service Unavailable</option>';
+                showMessage('Service Error', 'Could not fetch available domains.', true);
+                return false;
+            }
+        }
+
+        async function createAccount() {
+            if (currentState.availableDomains.length === 0) {
+                const fetched = await fetchDomains();
+                if(!fetched) return false;
+            }
+
+            const selectedDomain = els.domainSelect.value || currentState.availableDomains[0];
+            if (!selectedDomain) return false;
+
+            const username = generateUsername();
+            const address = `${username}@${selectedDomain}`;
+            const password = generatePassword();
+
+            try {
+                const response = await fetch(`${API_BASE}/accounts`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ address, password })
+                });
+
+                if (!response.ok) {
+                    const errText = await response.text();
+                    console.error('Account creation error detail:', errText);
+                    throw new Error('Account creation failed');
+                }
+                const data = await response.json();
+                
+                currentState.account = { address, password, id: data.id };
+                return await getToken(address, password);
+            } catch (error) {
+                console.error('Account creation error:', error);
+                showMessage('Error', 'Failed to generate new secure address.', true);
+                return false;
+            }
+        }
+
+        async function getToken(address, password) {
+            try {
+                const response = await fetch(`${API_BASE}/token`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ address, password })
+                });
+
+                if (!response.ok) throw new Error('Authentication failed');
+                const data = await response.json();
+                currentState.token = data.token;
+                return true;
+            } catch (error) {
+                console.error('Auth error:', error);
+                return false;
+            }
+        }
+
+        async function fetchMessages(showLoader = true) {
+            if (!currentState.token) return;
+            
+            if (showLoader && currentState.messages.length === 0) {
+                els.inboxLoading.classList.remove('hidden');
+                els.emptyInbox.classList.add('hidden');
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/messages`, {
+                    headers: { 
+                        'Authorization': `Bearer ${currentState.token}`,
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) throw new Error('Failed to fetch messages');
+                const data = await response.json();
+                
+                let newMessages = [];
+                if (Array.isArray(data)) {
+                    newMessages = data;
+                } else if (data['hydra:member']) {
+                    newMessages = data['hydra:member'];
+                }
+                
+                const isDifferent = currentState.messages.length !== newMessages.length || 
+                                  (newMessages.length > 0 && currentState.messages.length > 0 && 
+                                   newMessages[0].id !== currentState.messages[0].id);
+
+                if (isDifferent || currentState.messages.length === 0) {
+                    currentState.messages = newMessages;
+                    renderMessages();
+                    updateBadge();
+                }
+                
+                updateStatus('Securely Connected', 'bg-green-500 shadow-[0_0_10px_#22c55e]');
+            } catch (error) {
+                console.error('Fetch messages error:', error);
+                updateStatus('Connection Interrupted', 'bg-red-500 shadow-[0_0_10px_#ef4444]');
+            } finally {
+                els.inboxLoading.classList.add('hidden');
+            }
+        }
+
+        async function fetchMessageDetails(id) {
+            els.modalLoading.classList.remove('hidden');
+            els.modalFrame.srcdoc = ''; 
+            
+            try {
+                const response = await fetch(`${API_BASE}/messages/${id}`, {
+                    headers: { 
+                        'Authorization': `Bearer ${currentState.token}`,
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) throw new Error('Failed to fetch message details');
+                const data = await response.json();
+                
+                let content = data.html ? data.html[0] : '';
+                if (!content && data.text) {
+                    content = `<div style="font-family:sans-serif;white-space:pre-wrap;padding:20px;">${data.text}</div>`;
+                }
+
+                if (!content) {
+                     content = `<div style="padding:20px;color:red;font-family:sans-serif;">Message content could not be decrypted/rendered.</div>`;
+                }
+                
+                // Add base styles to iframe content to match premium theme slightly for readability
+                const stylingInjector = `
+                    <style>
+                        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #334155; line-height: 1.6; }
+                        a { color: #d97706; text-decoration: none; }
+                        a:hover { text-decoration: underline; }
+                        ::-webkit-scrollbar { width: 8px; height: 8px; }
+                        ::-webkit-scrollbar-track { background: #f1f5f9; }
+                        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+                    </style>
+                `;
+                
+                if (content.includes('<head>')) {
+                    content = content.replace('<head>', `<head>${stylingInjector}`);
+                } else {
+                    content = stylingInjector + content;
+                }
+
+                els.modalFrame.srcdoc = content;
+
+                const msgIndex = currentState.messages.findIndex(m => m.id === id);
+                if (msgIndex !== -1 && !currentState.messages[msgIndex].seen) {
+                     currentState.messages[msgIndex].seen = true;
+                     renderMessages(); 
+                     updateBadge();
+                     
+                     fetch(`${API_BASE}/messages/${id}`, {
+                         method: 'PATCH',
+                         headers: { 
+                             'Authorization': `Bearer ${currentState.token}`,
+                             'Content-Type': 'application/merge-patch+json',
+                             'Accept': 'application/json'
+                         },
+                         body: JSON.stringify({ seen: true })
+                     }).catch(e => console.log('Could not mark read on server', e));
+                }
+
+            } catch (error) {
+                console.error('Fetch detail error:', error);
+                els.modalFrame.srcdoc = `<div style="padding:20px;font-family:sans-serif;color:red;">Error loading secure transmission.</div>`;
+                showMessage('Error', 'Could not decrypt message content.', true);
+            } finally {
+                 els.modalLoading.classList.add('hidden');
+            }
+        }
+
+        // --- STREAMING_CHUNK:UI Updates ---
+        function updateStatus(text, colorClass) {
+            els.statusText.textContent = text;
+            els.statusDot.className = `w-2 h-2 rounded-full ${colorClass}`;
+        }
+
+        function updateBadge() {
+            const unread = currentState.messages.filter(m => !m.seen).length;
+            if (unread > 0) {
+                els.unreadBadge.textContent = unread;
+                els.unreadBadge.classList.remove('hidden');
+                
+                els.mobileUnreadBadge.textContent = unread > 9 ? '9+' : unread;
+                els.mobileUnreadBadge.classList.remove('hidden');
+                
+                document.title = `(${unread}) Temp Mail Pro`;
+            } else {
+                els.unreadBadge.classList.add('hidden');
+                els.mobileUnreadBadge.classList.add('hidden');
+                document.title = `Temp Mail Pro`;
+            }
+        }
+
+        function renderMessages() {
+            els.messagesContainer.innerHTML = '';
+            
+            if (currentState.messages.length === 0) {
+                els.emptyInbox.classList.remove('hidden');
+                return;
+            }
+            
+            els.emptyInbox.classList.add('hidden');
+
+            currentState.messages.forEach(msg => {
+                const isUnread = !msg.seen;
+                const div = document.createElement('div');
+                div.className = `p-5 border-b border-slate-700/50 cursor-pointer transition-all hover:bg-white/5 flex flex-col gap-2 fade-in relative ${isUnread ? 'bg-amber-500/5' : 'bg-transparent'}`;
+                
+                const senderName = msg.from.name || msg.from.address;
+                const snippet = msg.intro ? (msg.intro.length > 80 ? msg.intro.substring(0, 80) + '...' : msg.intro) : 'Encrypted content...';
+
+                // Unread indicator dot
+                const unreadDot = isUnread ? `<div class="absolute left-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]"></div>` : '';
+                const plClass = isUnread ? 'pl-8' : 'pl-3';
+
+                div.innerHTML = `
+                    ${unreadDot}
+                    <div class="${plClass}">
+                        <div class="flex justify-between items-baseline gap-2 mb-1">
+                            <span class="font-bold truncate ${isUnread ? 'text-white' : 'text-slate-300'}">${senderName}</span>
+                            <span class="text-xs text-slate-500 whitespace-nowrap font-medium">${formatDate(msg.createdAt)}</span>
+                        </div>
+                        <div class="font-medium truncate ${isUnread ? 'text-amber-400' : 'text-slate-400'}">${msg.subject || '(No Subject)'}</div>
+                        <div class="text-sm text-slate-500 truncate mt-1">${snippet}</div>
+                    </div>
+                `;
+                
+                div.addEventListener('click', () => openMessage(msg));
+                els.messagesContainer.appendChild(div);
+            });
+        }
+
+        // --- STREAMING_CHUNK:History Management ---
+        function addToHistory(account) {
+            if (!currentState.history.some(h => h.address === account.address)) {
+                currentState.history.unshift({
+                    address: account.address,
+                    password: account.password,
+                    id: account.id,
+                    timestamp: new Date().toISOString()
+                });
+                
+                if (currentState.history.length > 15) {
+                    currentState.history.pop();
+                }
+                
+                localStorage.setItem('tempMailHistoryPro', JSON.stringify(currentState.history));
+                renderHistory();
+            }
+        }
+
+        function renderHistory() {
+            els.historyList.innerHTML = '';
+            
+            if (currentState.history.length === 0) {
+                els.historyList.innerHTML = `
+                    <div class="flex flex-col items-center justify-center text-slate-500 py-10 h-full opacity-60">
+                        <i class="fa-solid fa-ghost text-3xl mb-3"></i>
+                        <p class="text-sm">No vault history.</p>
+                    </div>`;
+                return;
+            }
+
+            currentState.history.forEach((item, index) => {
+                const div = document.createElement('div');
+                const isCurrent = currentState.account && currentState.account.address === item.address;
+                
+                div.className = `p-3 rounded-xl border flex items-center justify-between group transition-all cursor-pointer ${isCurrent ? 'bg-amber-500/10 border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.1)]' : 'bg-black/30 border-slate-700/50 hover:border-amber-500/30'}`;
+                
+                div.innerHTML = `
+                    <div class="overflow-hidden flex-grow mr-2" onclick="switchAccount(${index})">
+                        <div class="text-sm font-bold truncate ${isCurrent ? 'text-amber-400' : 'text-slate-300'}">${item.address}</div>
+                        <div class="text-xs text-slate-500 mt-0.5"><i class="fa-regular fa-clock mr-1"></i>${formatDate(item.timestamp)}</div>
+                    </div>
+                    <button class="w-8 h-8 rounded-lg bg-white/5 border border-white/5 text-slate-400 hover:bg-amber-500 hover:text-black hover:border-amber-500 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shrink-0" onclick="copyFromHistory(event, '${item.address}')" title="Copy address">
+                        <i class="fa-regular fa-copy text-xs"></i>
+                    </button>
+                `;
+                els.historyList.appendChild(div);
+            });
+        }
+
+        window.copyFromHistory = (e, text) => {
+            e.stopPropagation();
+            copyToClipboard(text);
+        };
+
+        window.switchAccount = async (index) => {
+            const item = currentState.history[index];
+            if (currentState.account && currentState.account.address === item.address) return;
+
+            setLoadingState(true);
+            stopPolling();
+            
+            const success = await getToken(item.address, item.password);
+            
+            if (success) {
+                currentState.account = { address: item.address, password: item.password, id: item.id };
+                els.currentEmailInput.value = item.address;
+                
+                // Set the correct domain in the dropdown visually
+                const domainStr = item.address.split('@')[1];
+                if(Array.from(els.domainSelect.options).some(opt => opt.value === domainStr)) {
+                    els.domainSelect.value = domainStr;
+                }
+
+                currentState.messages = []; 
+                renderMessages();
+                renderHistory(); 
+                startPolling();
+                showMessage('Vault Switched', `Monitoring: ${item.address}`);
+            } else {
+                showMessage('Access Denied', 'This address has expired and been purged from the server.', true);
+            }
+            setLoadingState(false);
+            
+            if(window.innerWidth < 1024) els.navInboxBtnMobile.click();
+        };
+
+        // --- STREAMING_CHUNK:Core Handlers ---
+        function copyToClipboard(textToCopy) {
+            const text = textToCopy || els.currentEmailInput.value;
+            if (!text || text === 'Generating...') return;
+
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.position = "fixed";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if(successful && !textToCopy) {
+                    els.toast.classList.remove('opacity-0');
+                    setTimeout(() => els.toast.classList.add('opacity-0'), 2500);
+                } else if (successful && textToCopy) {
+                    showMessage('Copied', 'Address copied to clipboard.');
+                }
+            } catch (err) {
+                console.error('Fallback: Oops, unable to copy', err);
+            }
+            document.body.removeChild(textArea);
+        }
+
+        let cooldownTimer = null;
+        let isCooldownActive = false;
+
+        function setLoadingState(isLoading) {
+            if (isCooldownActive && !isLoading) return; // Prevent re-enabling UI if cooldown is active
+            
+            els.generateBtn.disabled = isLoading;
+            els.domainSelect.disabled = isLoading;
+            if (isLoading) {
+                els.generateIcon.classList.add('fa-spin');
+                els.currentEmailInput.value = 'Generating...';
+            } else {
+                els.generateIcon.classList.remove('fa-spin');
+            }
+        }
+
+        function startCooldown() {
+            let timeLeft = 10;
+            isCooldownActive = true;
+            els.generateBtn.disabled = true;
+            els.domainSelect.disabled = true;
+            
+            els.generateText.textContent = `Wait ${timeLeft}s`;
+            els.generateIcon.className = 'fa-solid fa-hourglass-half fa-spin';
+            
+            cooldownTimer = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    clearInterval(cooldownTimer);
+                    isCooldownActive = false;
+                    els.generateBtn.disabled = false;
+                    els.domainSelect.disabled = false;
+                    els.generateText.textContent = 'Generate New';
+                    els.generateIcon.className = 'fa-solid fa-arrows-rotate';
+                } else {
+                    els.generateText.textContent = `Wait ${timeLeft}s`;
+                }
+            }, 1000);
+        }
+
+        async function handleGenerateNew() {
+            if (isCooldownActive) return;
+            
+            setLoadingState(true);
+            stopPolling();
+            
+            const success = await createAccount();
+            if (success) {
+                els.currentEmailInput.value = currentState.account.address;
+                currentState.messages = []; 
+                renderMessages();
+                addToHistory(currentState.account);
+                startPolling();
+                updateBadge();
+                startCooldown(); // Enforce the 10-second delay between generations
+            } else {
+                els.currentEmailInput.value = 'Generation failed';
+            }
+            
+            setLoadingState(false);
+        }
+
+        function startPolling() {
+            fetchMessages(true);
+            setupRealtimeConnection();
+        }
+
+        function setupRealtimeConnection() {
+            if (currentState.eventSource) currentState.eventSource.close();
+
+            if(currentState.account && currentState.account.id) {
+                const url = new URL('https://mercure.mail.tm/.well-known/mercure');
+                url.searchParams.append('topic', `/accounts/${currentState.account.id}`);
+                
+                currentState.eventSource = new EventSource(url.toString(), {
+                    headers: { Authorization: `Bearer ${currentState.token}` }
+                });
+
+                currentState.eventSource.onmessage = (e) => {
+                    const data = JSON.parse(e.data);
+                    if(data['@type'] === 'Message') {
+                        fetchMessages(false); 
+                        showMessage('Incoming Transmission', `Subject: ${data.subject || 'Encrypted'}`);
+                    }
+                };
+
+                currentState.eventSource.onerror = () => {
+                    console.log('SSE connection lost, falling back to polling');
+                    currentState.eventSource.close();
+                    if(currentState.pollingInterval) clearInterval(currentState.pollingInterval);
+                    currentState.pollingInterval = setInterval(() => fetchMessages(false), 5000);
+                };
+            } else {
+                if(currentState.pollingInterval) clearInterval(currentState.pollingInterval);
+                currentState.pollingInterval = setInterval(() => fetchMessages(false), 5000);
+            }
+        }
+
+        function stopPolling() {
+            if (currentState.pollingInterval) {
+                clearInterval(currentState.pollingInterval);
+                currentState.pollingInterval = null;
+            }
+            if (currentState.eventSource) {
+                currentState.eventSource.close();
+                currentState.eventSource = null;
+            }
+            updateStatus('Disconnected', 'bg-slate-600 shadow-none');
+        }
+
+        function openMessage(msg) {
+            els.modalSubject.textContent = msg.subject || '(No Subject)';
+            els.modalFrom.textContent = msg.from.address;
+            els.modalDate.textContent = formatDate(msg.createdAt);
+            
+            els.modalOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            fetchMessageDetails(msg.id);
+        }
+
+        function closeMessage() {
+            els.modalOverlay.classList.remove('active');
+            document.body.style.overflow = '';
+            els.modalFrame.srcdoc = ''; 
+        }
+
+        // --- STREAMING_CHUNK:Event Listeners & Initialization ---
+        els.generateBtn.addEventListener('click', handleGenerateNew);
+        els.copyBtn.addEventListener('click', () => copyToClipboard());
+        els.refreshBtn.addEventListener('click', () => {
+            els.refreshIcon.classList.add('fa-spin');
+            fetchMessages(true).finally(() => {
+                setTimeout(() => els.refreshIcon.classList.remove('fa-spin'), 500);
+            });
+        });
+
+        // Permanent Deletion logic for the current address
+        els.deleteBtn.addEventListener('click', () => {
+            if (!currentState.account || !currentState.token) return;
+            
+            const box = document.createElement('div');
+            box.className = `fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md fade-in`;
+            box.innerHTML = `
+                <div class="glass-panel p-6 rounded-2xl max-w-sm w-full text-center border border-red-500/30 m-4">
+                    <i class="fa-solid fa-fire text-5xl text-red-500 mb-5 drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]"></i>
+                    <h3 class="text-xl font-bold text-white mb-2">Destroy Address?</h3>
+                    <p class="text-slate-400 mb-6 text-sm">This will permanently delete <span class="text-amber-400 font-bold">${currentState.account.address}</span> from the API server. All messages will be irreversibly lost.</p>
+                    <div class="flex gap-3">
+                        <button class="flex-1 py-3 rounded-xl bg-white/5 border border-white/10 text-white font-medium hover:bg-white/10 transition-colors" id="btn-cancel-destroy">Cancel</button>
+                        <button class="flex-1 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-500 shadow-lg shadow-red-600/20 transition-colors" id="btn-confirm-destroy">Destroy</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(box);
+            
+            document.getElementById('btn-cancel-destroy').onclick = () => box.remove();
+            document.getElementById('btn-confirm-destroy').onclick = async () => {
+                box.innerHTML = `<div class="p-6 flex flex-col items-center justify-center h-48"><div class="loader mb-4 border-t-red-500 border-red-500/20"></div><p class="text-red-400 font-medium">Destroying from server...</p></div>`;
+                
+                try {
+                    const response = await fetch(`${API_BASE}/accounts/${currentState.account.id}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${currentState.token}` }
+                    });
+                    
+                    if (response.ok || response.status === 204) {
+                        // Remove from local history arrays
+                        currentState.history = currentState.history.filter(h => h.id !== currentState.account.id);
+                        localStorage.setItem('tempMailHistoryPro', JSON.stringify(currentState.history));
+                        
+                        // Clear active UI state
+                        currentState.account = null;
+                        currentState.token = null;
+                        els.currentEmailInput.value = '';
+                        currentState.messages = [];
+                        
+                        renderMessages();
+                        renderHistory();
+                        stopPolling();
+                        updateBadge();
+                        
+                        box.remove();
+                        showMessage('Address Destroyed', 'Permanently deleted from the API server.');
+                        
+                        // Auto-generate a new one if we aren't in cooldown
+                        if (!isCooldownActive) {
+                            handleGenerateNew();
+                        }
+                    } else {
+                        throw new Error('Deletion failed');
+                    }
+                } catch (e) {
+                    console.error("Deletion error", e);
+                    box.remove();
+                    showMessage('Error', 'Failed to delete address from server.', true);
+                }
+            };
+        });
+
+        els.closeModalBtn.addEventListener('click', closeMessage);
+        els.modalOverlay.addEventListener('click', (e) => {
+            if (e.target === els.modalOverlay) closeMessage();
+        });
+
+        els.clearHistoryBtn.addEventListener('click', () => {
+            const box = document.createElement('div');
+            box.className = `fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md fade-in`;
+            box.innerHTML = `
+                <div class="glass-panel p-6 rounded-2xl max-w-sm w-full text-center border border-red-500/30">
+                    <i class="fa-solid fa-triangle-exclamation text-5xl text-red-500 mb-5 drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]"></i>
+                    <h3 class="text-xl font-bold text-white mb-2">Purge Vault History?</h3>
+                    <p class="text-slate-400 mb-6 text-sm">This action cannot be undone. All inactive addresses will be permanently deleted from this device.</p>
+                    <div class="flex gap-3">
+                        <button class="flex-1 py-3 rounded-xl bg-white/5 border border-white/10 text-white font-medium hover:bg-white/10 transition-colors" id="btn-cancel-clear">Cancel</button>
+                        <button class="flex-1 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-500 shadow-lg shadow-red-600/20 transition-colors" id="btn-confirm-clear">Purge</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(box);
+            
+            document.getElementById('btn-cancel-clear').onclick = () => box.remove();
+            document.getElementById('btn-confirm-clear').onclick = () => {
+                if(currentState.account) {
+                    currentState.history = [currentState.history.find(h => h.address === currentState.account.address)].filter(Boolean);
+                } else {
+                    currentState.history = [];
+                }
+                localStorage.setItem('tempMailHistoryPro', JSON.stringify(currentState.history));
+                renderHistory();
+                box.remove();
+                showMessage('Vault Purged', 'History has been permanently erased.');
+            };
+        });
+
+        // Mobile Nav Routing
+        function switchMobileView(view) {
+            [els.navMailBtnMobile, els.navInboxBtnMobile, els.navHistoryBtnMobile].forEach(btn => {
+                btn.classList.remove('text-amber-400');
+                btn.classList.add('text-slate-400');
+            });
+
+            if (window.innerWidth < 1024) {
+                els.controlsPanel.classList.add('hidden');
+                els.controlsPanel.classList.remove('flex');
+                els.historyPanel.classList.add('hidden');
+                els.historyPanel.classList.remove('flex');
+                els.inboxPanel.classList.add('hidden');
+                els.inboxPanel.classList.remove('flex');
+            }
+
+            if (view === 'mail') {
+                els.navMailBtnMobile.classList.add('text-amber-400');
+                els.navMailBtnMobile.classList.remove('text-slate-400');
+                if (window.innerWidth < 1024) {
+                    els.controlsPanel.classList.remove('hidden');
+                    els.controlsPanel.classList.add('flex');
+                    els.historyPanel.classList.add('hidden');
+                    els.historyPanel.classList.remove('flex');
+                }
+            } else if (view === 'inbox') {
+                els.navInboxBtnMobile.classList.add('text-amber-400');
+                els.navInboxBtnMobile.classList.remove('text-slate-400');
+                if (window.innerWidth < 1024) {
+                    els.inboxPanel.classList.remove('hidden');
+                    els.inboxPanel.classList.add('flex');
+                }
+            } else if (view === 'history') {
+                els.navHistoryBtnMobile.classList.add('text-amber-400');
+                els.navHistoryBtnMobile.classList.remove('text-slate-400');
+                if (window.innerWidth < 1024) {
+                    els.controlsPanel.classList.remove('hidden'); 
+                    els.controlsPanel.classList.add('flex');
+                    els.controlsPanel.firstElementChild.classList.add('hidden'); 
+                    els.historyPanel.classList.remove('hidden');
+                    els.historyPanel.classList.add('flex');
+                }
+            }
+            
+             if (window.innerWidth >= 1024) {
+                 els.controlsPanel.classList.remove('hidden');
+                 els.controlsPanel.classList.add('flex');
+                 els.controlsPanel.firstElementChild.classList.remove('hidden');
+                 els.historyPanel.classList.remove('hidden');
+                 els.historyPanel.classList.add('flex');
+                 els.inboxPanel.classList.remove('hidden');
+                 els.inboxPanel.classList.add('flex');
+             }
+        }
+
+        if(els.navInboxBtnDesktop) {
+            els.navInboxBtnDesktop.addEventListener('click', () => {
+                 window.scrollTo({ top: els.inboxPanel.offsetTop - 100, behavior: 'smooth' });
+            });
+        }
+        if(els.navHistoryBtnDesktop) {
+            els.navHistoryBtnDesktop.addEventListener('click', () => {
+                 window.scrollTo({ top: els.historyPanel.offsetTop - 100, behavior: 'smooth' });
+            });
+        }
+
+        els.navMailBtnMobile.addEventListener('click', () => {
+             els.controlsPanel.firstElementChild.classList.remove('hidden');
+             switchMobileView('mail');
+        });
+        els.navInboxBtnMobile.addEventListener('click', () => switchMobileView('inbox'));
+        els.navHistoryBtnMobile.addEventListener('click', () => switchMobileView('history'));
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 1024) {
+                 els.controlsPanel.classList.remove('hidden');
+                 els.controlsPanel.classList.add('flex');
+                 els.controlsPanel.firstElementChild.classList.remove('hidden');
+                 els.historyPanel.classList.remove('hidden');
+                 els.historyPanel.classList.add('flex');
+                 els.inboxPanel.classList.remove('hidden');
+                 els.inboxPanel.classList.add('flex');
+            } else {
+                 const activeMobileBtn = [els.navMailBtnMobile, els.navInboxBtnMobile, els.navHistoryBtnMobile].find(b => b.classList.contains('text-amber-400'));
+                 if(activeMobileBtn === els.navMailBtnMobile) switchMobileView('mail');
+                 else if(activeMobileBtn === els.navInboxBtnMobile) switchMobileView('inbox');
+                 else if(activeMobileBtn === els.navHistoryBtnMobile) switchMobileView('history');
+                 else switchMobileView('mail'); 
+            }
+        });
+
+        // Initialize Application
+        window.onload = async function() {
+            // Start 3D Background
+            init3D();
+            
+            // Initial View setup
+            if (window.innerWidth < 1024) switchMobileView('mail');
+            
+            renderHistory();
+            
+            // Pre-fetch domains
+            await fetchDomains();
+
+            // Check if we have a history, try to load the most recent one
+            if (currentState.history.length > 0) {
+                const latest = currentState.history[0];
+                setLoadingState(true);
+                const success = await getToken(latest.address, latest.password);
+                if (success) {
+                    currentState.account = latest;
+                    els.currentEmailInput.value = latest.address;
+                    
+                    // Set domain select
+                    const domainStr = latest.address.split('@')[1];
+                    if(currentState.availableDomains.includes(domainStr)) {
+                        els.domainSelect.value = domainStr;
+                    }
+                    
+                    startPolling();
+                    setLoadingState(false);
+                    hideSplash();
+                    return; 
+                }
+            }
+            
+            // Generate new if no history or resume failed
+            await handleGenerateNew();
+            hideSplash();
+        };
+
+        function hideSplash() {
+            setTimeout(() => {
+                els.splashScreen.style.opacity = '0';
+                setTimeout(() => els.splashScreen.style.display = 'none', 600);
+            }, 800); // Give a slight delay for dramatic effect
+        }
+
+    </script>
+</body>
+</html>
